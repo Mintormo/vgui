@@ -56,7 +56,15 @@ pub fn (l &Label) measure(ctx &RenderContext) SizeHint {
 	// переносится, поэтому min_w отпускаем в 0, а желаемая - удобная
 	// для чтения строка (не шире label_wrap_pref_w): окно «по
 	// содержимому» не вытягивается в одну длинную строку
-	min_w := if l.wrap { f32(0) } else { sz.x + ph }
+	// elide - то же для ширины: не поместившееся обрежется многоточием, поэтому минимум -
+	// только отступы, а желаемая ширина - весь текст (есть место - он виден целиком)
+	min_w := if l.wrap {
+		f32(0)
+	} else if l.elide {
+		ph
+	} else {
+		sz.x + ph
+	}
 	pref_w := if l.wrap { min_f32(sz.x, label_wrap_pref_w) } else { sz.x }
 	return SizeHint{
 		w:        pref_w + ph

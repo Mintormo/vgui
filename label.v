@@ -44,6 +44,10 @@ pub enum FontStyle {
 //   font_size  - размер шрифта; 0 - размер по умолчанию (решает ctx.get_font);
 //   wrap       - переносить по словам по ширине bounds (за вычетом pad с обеих сторон);
 //   clip       - обрезать рисование по bounds (push_clip);
+//   elide      - не требовать ширины под весь текст: строка, которая не помещается в bounds,
+//                обрезается с многоточием «…» в конце (без wrap; с wrap поле не действует).
+//                Для надписей с текстом заранее неизвестной длины (строка состояния, путь
+//                к файлу): без elide длинный текст поднимает минимальную ширину окна;
 //   pad        - отступ от краёв bounds, влияет на ширину переноса и на позицию .left/.top/.bottom;
 //   line_gap   - дополнительный интервал между строками, px.
 pub struct Label {
@@ -63,6 +67,7 @@ pub mut:
 	dnd        &DragSpec = unsafe { nil } // роль в перетаскивании (nil - нет); ведёт окно, см. dnd.v
 	wrap       bool
 	clip       bool
+	elide      bool
 	pad        f32 = 4
 	line_gap   f32 = 2
 }
@@ -192,14 +197,20 @@ fn (mut l Label) draw_in_rect(mut ctx RenderContext, color Color) {
 		}
 
 		if line.len > 0 {
-			lw := ctx.measure_text_with_font(line, font).x
+			// elide: строка шире области - префикс с «…» (tbl_clip_text, table.v, по рунам)
+			shown := if l.elide && !l.wrap {
+				tbl_clip_text(ctx, line, inner.w, font)
+			} else {
+				line
+			}
+			lw := ctx.measure_text_with_font(shown, font).x
 			x := match l.align {
 				.left { content_x }
 				.center { inner.x + (inner.w - lw) / 2.0 }
 				.right { inner.x + inner.w - lw }
 			}
 
-			ctx.draw_text_with_font(line, x, y, color, font)
+			ctx.draw_text_with_font(shown, x, y, color, font)
 		}
 
 		y += line_step
